@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Optional tag (e.g. v1.0.0) to publish a GitHub Release"
+        description: "Optional tag (e.g. v1.1.0) to publish a GitHub Release"
         required: false
         default: ""
         type: string
@@ -29,6 +29,21 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+
+      - name: Cache bundled native encoder DLL
+        id: native-cache
+        uses: actions/cache@v4
+        with:
+          path: native/build/liv_linux_encoder.dll.gz
+          key: native-enc-v1-${{ hashFiles('native/**') }}
+
+      - name: Build bundled native H.264/AAC MP4 encoder
+        if: steps.native-cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 nasm cmake make
+          chmod +x native/build-native.sh
+          ./native/build-native.sh
 
       - name: Resolve release tag
         id: meta
@@ -87,10 +102,10 @@ jobs:
           body: |
             ### Installation
             1. Download `LivCameraLinuxFix.dll` and place it into `<Gorilla Tag>/BepInEx/plugins/` (or extract the `.zip` into your Gorilla Tag game folder).
-            2. Launch Gorilla Tag normally through Steam Proton / Wine.
+            2. Launch Gorilla Tag normally through Steam Proton / Wine — no external dependencies (ffmpeg, winetricks, etc.) needed.
 
             ### Flatpak Steam Users
-            If you use the Flatpak version of Steam (`com.valvesoftware.Steam`), grant it access to your Pictures/Videos directories and restart Steam:
+            If you use Flatpak Steam (`com.valvesoftware.Steam`), grant it access to your Pictures/Videos directories and restart Steam:
             ```bash
             flatpak override --user --filesystem=xdg-pictures --filesystem=xdg-videos com.valvesoftware.Steam
             ```

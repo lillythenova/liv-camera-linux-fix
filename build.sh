@@ -3,6 +3,12 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# Build bundled native H.264/AAC MP4 encoder DLL if not already built
+NATIVE_GZ="$PROJECT_DIR/native/build/liv_linux_encoder.dll.gz"
+if [ ! -f "$NATIVE_GZ" ]; then
+  "$PROJECT_DIR/native/build-native.sh"
+fi
+
 GAME_DIR="${GORILLA_TAG_DIR:-}"
 if [ -z "$GAME_DIR" ]; then
   for candidate in \
@@ -49,8 +55,9 @@ mkdir -p "$PROJECT_DIR/bin/Release"
   -r:"$M/UnityEngine.CoreModule.dll" \
   -r:"$M/UnityEngine.IMGUIModule.dll" \
   -r:"$M/UnityEngine.TextRenderingModule.dll" \
+  -resource:"$NATIVE_GZ,LivCameraLinuxFix.Resources.liv_linux_encoder.dll.gz" \
   "$PROJECT_DIR"/*.cs
 
 mkdir -p "$P"
 cp -f "$PROJECT_DIR/bin/Release/LivCameraLinuxFix.dll" "$P/LivCameraLinuxFix.dll"
-echo "Built and installed: $P/LivCameraLinuxFix.dll"
+echo "Built and installed: $P/LivCameraLinuxFix.dll ($(du -h "$P/LivCameraLinuxFix.dll" | cut -f1))"

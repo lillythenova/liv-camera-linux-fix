@@ -2,10 +2,15 @@
 bin/
 obj/
 dist/
+native/deps/
+native/build/
 *.dll
 *.pdb
 *.mdb
 *.zip
+*.gz
+*.o
+*.a
 
 # IDE & editor files
 .vs/
