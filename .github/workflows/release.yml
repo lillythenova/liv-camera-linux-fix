@@ -1,0 +1,99 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional tag (e.g. v1.0.0) to publish a GitHub Release"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Resolve release tag
+        id: meta
+        shell: bash
+        env:
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            SHOULD_RELEASE="true"
+          elif [[ -n "${RELEASE_TAG_INPUT}" ]]; then
+            TAG="${RELEASE_TAG_INPUT}"
+            SHOULD_RELEASE="true"
+          else
+            TAG="dev-${GITHUB_SHA::7}"
+            SHOULD_RELEASE="false"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "should_release=${SHOULD_RELEASE}" >> "$GITHUB_OUTPUT"
+
+      - name: Build LivCameraLinuxFix.dll
+        run: dotnet build LivCameraLinuxFix.csproj -c Release -p:UseNuGetRefs=true --nologo
+
+      - name: Package release assets
+        shell: bash
+        run: |
+          DLL="bin/Release/LivCameraLinuxFix.dll"
+          if [ ! -f "$DLL" ]; then
+            echo "ERROR: Expected build output not found at $DLL" >&2
+            exit 1
+          fi
+
+          mkdir -p dist/pkg/BepInEx/plugins
+          cp "$DLL" dist/LivCameraLinuxFix.dll
+          cp "$DLL" dist/pkg/BepInEx/plugins/LivCameraLinuxFix.dll
+          (cd dist/pkg && zip -q -r "../LivCameraLinuxFix-${{ steps.meta.outputs.tag }}.zip" BepInEx)
+          ls -lh dist/LivCameraLinuxFix.dll "dist/LivCameraLinuxFix-${{ steps.meta.outputs.tag }}.zip"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: LivCameraLinuxFix-${{ steps.meta.outputs.tag }}
+          path: |
+            dist/LivCameraLinuxFix.dll
+            dist/LivCameraLinuxFix-*.zip
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.should_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: LIV Camera Linux Fix ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          body: |
+            ### Installation
+            1. Download `LivCameraLinuxFix.dll` and place it into `<Gorilla Tag>/BepInEx/plugins/` (or extract the `.zip` into your Gorilla Tag game folder).
+            2. Launch Gorilla Tag normally through Steam Proton / Wine.
+
+            ### Flatpak Steam Users
+            If you use the Flatpak version of Steam (`com.valvesoftware.Steam`), grant it access to your Pictures/Videos directories and restart Steam:
+            ```bash
+            flatpak override --user --filesystem=xdg-pictures --filesystem=xdg-videos com.valvesoftware.Steam
+            ```
+          files: |
+            dist/LivCameraLinuxFix.dll
+            dist/LivCameraLinuxFix-${{ steps.meta.outputs.tag }}.zip

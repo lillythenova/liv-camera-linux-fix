@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>LivCameraLinuxFix</AssemblyName>
+    <RootNamespace>LivCameraLinuxFix</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Version>1.0.0</Version>
+    <DebugType>portable</DebugType>
+    <Optimize>true</Optimize>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+
+    <!-- Portable Gorilla Tag directory detection (override via GORILLA_TAG_DIR or -p:GameDir=...) -->
+    <GameDir Condition="'$(GameDir)' == '' and '$(GORILLA_TAG_DIR)' != ''">$(GORILLA_TAG_DIR)</GameDir>
+    <GameDir Condition="'$(GameDir)' == '' and Exists('$(HOME)/.local/share/Steam/steamapps/common/Gorilla Tag/Gorilla Tag_Data/Managed/UnityEngine.CoreModule.dll')">$(HOME)/.local/share/Steam/steamapps/common/Gorilla Tag</GameDir>
+    <GameDir Condition="'$(GameDir)' == '' and Exists('$(HOME)/.steam/steam/steamapps/common/Gorilla Tag/Gorilla Tag_Data/Managed/UnityEngine.CoreModule.dll')">$(HOME)/.steam/steam/steamapps/common/Gorilla Tag</GameDir>
+    <GameDir Condition="'$(GameDir)' == '' and Exists('C:\Program Files (x86)\Steam\steamapps\common\Gorilla Tag\Gorilla Tag_Data/Managed/UnityEngine.CoreModule.dll')">C:\Program Files (x86)\Steam\steamapps\common\Gorilla Tag</GameDir>
+
+    <ManagedDir>$(GameDir)/Gorilla Tag_Data/Managed</ManagedDir>
+    <BepInExCoreDir>$(GameDir)/BepInEx/core</BepInExCoreDir>
+
+    <!-- Automatically fall back to public BepInEx NuGet packages when Gorilla Tag is not installed (e.g. GitHub Actions) -->
+    <UseNuGetRefs Condition="'$(UseNuGetRefs)' == '' and !Exists('$(ManagedDir)/UnityEngine.CoreModule.dll')">true</UseNuGetRefs>
+    <RestoreAdditionalProjectSources Condition="'$(UseNuGetRefs)' == 'true'">https://nuget.bepinex.dev/v3/index.json</RestoreAdditionalProjectSources>
+    <NoWarn Condition="'$(UseNuGetRefs)' == 'true'">$(NoWarn);NU1701</NoWarn>
+  </PropertyGroup>
+
+  <!-- Local Gorilla Tag references -->
+  <PropertyGroup Condition="'$(UseNuGetRefs)' != 'true'">
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <NoStdLib>true</NoStdLib>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(UseNuGetRefs)' != 'true'">
+    <Reference Include="mscorlib"><HintPath>$(ManagedDir)/mscorlib.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="netstandard"><HintPath>$(ManagedDir)/netstandard.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System"><HintPath>$(ManagedDir)/System.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="System.Core"><HintPath>$(ManagedDir)/System.Core.dll</HintPath><Private>false</Private></Reference>
+
+    <Reference Include="BepInEx"><HintPath>$(BepInExCoreDir)/BepInEx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(BepInExCoreDir)/0Harmony.dll</HintPath><Private>false</Private></Reference>
+
+    <Reference Include="UnityEngine"><HintPath>$(ManagedDir)/UnityEngine.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedDir)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(ManagedDir)/UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(ManagedDir)/UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <!-- Headless CI / standalone build references (no local game files or private repos required) -->
+  <ItemGroup Condition="'$(UseNuGetRefs)' == 'true'">
+    <PackageReference Include="BepInEx.Core" Version="5.4.21" PrivateAssets="all" />
+    <PackageReference Include="UnityEngine.Modules" Version="6000.2.4" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
